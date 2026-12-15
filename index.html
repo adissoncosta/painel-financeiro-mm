@@ -340,13 +340,20 @@ h4.secao{margin:6px 0 12px;font-size:15px;font-weight:600;color:#1f2937}
 .contasfin .cf-total{text-align:center;padding:4px 0 14px;border-bottom:1px solid #e3e8ef;margin-bottom:10px}
 .contasfin .cf-total .cx-valor{font-size:22px;color:#1f2937}
 .contasfin .cf-total .cx-rot{font-weight:500;color:#64748b;margin-top:4px}
-.cf-lista{max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px}
-.cf-item{display:flex;align-items:center;gap:12px;border:1px solid #e3e8ef;border-radius:10px;padding:10px 12px}
-.cf-ic{flex:0 0 34px;height:34px;border-radius:50%;background:#e8f0fc;color:var(--azul-acao);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+.cf-lista{display:flex;flex-direction:column}
+.cf-grupo{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:12px 0 2px;padding:0 2px 5px;border-bottom:2px solid #e3e8ef;font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#64748b}
+.cf-grupo:first-child{margin-top:0}
+.cf-gv{font-variant-numeric:tabular-nums;color:#334155;letter-spacing:0}
+.cf-gv.neg{color:var(--verm-ca)}
+.cf-item{display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid #f0f3f7}
+.cf-num{flex:0 0 28px;height:24px;border-radius:6px;background:#e8f0fc;color:var(--azul-acao);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11.5px;font-variant-numeric:tabular-nums}
 .cf-tx{flex:1;min-width:0}
-.cf-nome{font-size:12.5px;font-weight:600;color:#1f2937;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cf-sub{font-size:11.5px;color:#64748b}
-.cf-val{font-size:13px;font-weight:700;color:#1f2937;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cf-nome{font-size:13px;font-weight:600;color:#1f2937;line-height:1.3;overflow-wrap:anywhere}
+.cf-sub{font-size:11.5px;color:#64748b;margin-top:1px}
+.cf-barra{height:4px;background:#eef2f7;border-radius:3px;margin-top:5px;overflow:hidden}
+.cf-barra i{display:block;height:100%;background:var(--azul-acao);border-radius:3px}
+.cf-barra i.neg{background:var(--verm-ca)}
+.cf-val{flex:0 0 118px;text-align:right;font-size:13.5px;font-weight:700;color:#1f2937;font-variant-numeric:tabular-nums;white-space:nowrap;align-self:flex-start;padding-top:2px}
 .cf-val.neg{color:var(--verm-ca)}
 /* ocultar valores */
 body.ocultar .kpi .v,body.ocultar td.num,body.ocultar .cx-valor,body.ocultar .cf-val,body.ocultar .chart text{filter:blur(7px)}
@@ -1467,11 +1474,18 @@ const tv=el("div","cf-total"); const dts=base(c,false).map(x=>x.anoMov*10000+x.m
 const rotSaldo=ultD&&ultD<fimPer?"Saldo até "+fmtDataN(ultD)+" (último lançamento)":"Saldo em "+fmtDataN(fimPer);
 tv.innerHTML='<div class="cx-valor">'+BRL(tot)+'</div><div class="cx-rot">'+rotSaldo+'</div>'; cf.appendChild(tv);
 const lst=el("div","cf-lista");
-ct.filter(o=>Math.abs(o.fim)>0.005||o.n).sort((a,b)=>b.fim-a.fim).forEach(o=>{
-const it=el("div","cf-item"); const nm=String(o.conta).replace(/^\d+\s*-\s*/,"");
-it.innerHTML='<div class="cf-ic">'+(nm.trim()[0]||"?")+'</div><div class="cf-tx"><div class="cf-nome"></div><div class="cf-sub"></div></div><div class="cf-val'+(o.fim<0?" neg":"")+'"></div>';
-it.querySelector(".cf-nome").textContent=o.conta; it.querySelector(".cf-sub").textContent=NUM(o.n)+(o.n===1?" lançamento no período":" lançamentos no período");
-it.querySelector(".cf-val").textContent=BRL(o.fim); lst.appendChild(it); });
+const GRUPOS_CF=[["Ministério de Missões",k=>true],["Missão Decápolis",k=>semAcento(k).indexOf("DECAPOLIS")>-1],["Escola de Missões (EMT)",k=>/\bEMT\b/.test(semAcento(k))],["Missão Internacional",k=>semAcento(k).indexOf("INTERNACIONAL")>-1],["Adiantamentos de viagem",k=>semAcento(k).indexOf("ADIANTAMENTO")>-1]];
+const grupoDe=k=>{ for(let i=GRUPOS_CF.length-1;i>0;i--) if(GRUPOS_CF[i][1](k)) return GRUPOS_CF[i][0]; return GRUPOS_CF[0][0]; };
+const vis=ct.filter(o=>Math.abs(o.fim)>0.005||o.n), maxAbs=Math.max(1,...vis.map(o=>Math.abs(o.fim)));
+GRUPOS_CF.map(g=>g[0]).forEach(gn=>{ const arr=vis.filter(o=>grupoDe(o.conta)===gn).sort((a,b)=>b.fim-a.fim); if(!arr.length) return;
+let sub=arr.reduce((a,o)=>a+o.fim,0); if(Math.abs(sub)<0.005) sub=0;
+const gh=el("div","cf-grupo"); gh.innerHTML='<span class="cf-gn"></span><span class="cf-gv'+(sub<0?" neg":"")+'"></span>'; gh.querySelector(".cf-gn").textContent=gn; gh.querySelector(".cf-gv").textContent=BRL(sub); lst.appendChild(gh);
+arr.forEach(o0=>{ const o=Object.assign({},o0,{fim:Math.abs(o0.fim)<0.005?0:o0.fim}); const it=el("div","cf-item"); const m=String(o.conta).match(/^(\d+)\s*-\s*(.*)$/)||[null,"",o.conta];
+it.innerHTML='<div class="cf-num"></div><div class="cf-tx"><div class="cf-nome"></div><div class="cf-sub"></div><div class="cf-barra"><i></i></div></div><div class="cf-val'+(o.fim<0?" neg":"")+'"></div>';
+it.querySelector(".cf-num").textContent=m[1]||"–"; it.querySelector(".cf-nome").textContent=m[2]; it.title=o.conta;
+it.querySelector(".cf-sub").textContent=(o.n?NUM(o.n)+(o.n===1?" lançamento":" lançamentos"):"sem movimento")+(tot>0&&o.fim>0?" · "+(o.fim/tot*100).toLocaleString("pt-BR",{maximumFractionDigits:1})+"% do saldo":"");
+const bi=it.querySelector(".cf-barra i"); bi.style.width=Math.max(o.fim?1.5:0,Math.abs(o.fim)/maxAbs*100)+"%"; if(o.fim<0) bi.classList.add("neg");
+it.querySelector(".cf-val").textContent=BRL(o.fim); lst.appendChild(it); }); });
 cf.appendChild(lst); g3.appendChild(cf);
 const rot=f.ms.map(m=>MESES[m-1]);
 g3.appendChild(card("Fluxo de caixa mensal",svgCombo(rot,f.ms.map(m=>f.rec[m]),f.ms.map(m=>f.pag[m]),f.ms.map(m=>f.saldoFim[m]),{w:620,h:430})));
